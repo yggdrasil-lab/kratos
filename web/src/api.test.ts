@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, isKratosApiError, KratosApiError, SessionExpiredError } from './api'
+import {
+  api,
+  ApiRoutingError,
+  isKratosApiError,
+  KratosApiError,
+  SessionExpiredError,
+} from './api'
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -50,7 +56,7 @@ describe('api transport and fail-loud error handling', () => {
     await expect(api.getWorkoutRecommendation('2026-11-25')).resolves.toBeNull()
   })
 
-  it('rethrows 5xx, 422, network errors, and SessionExpiredError from nullable read endpoints', async () => {
+  it('rethrows 5xx, 422, network errors, ApiRoutingError, and SessionExpiredError from nullable read endpoints', async () => {
     fetchMock.mockResolvedValueOnce(errorResponse(500, 'Internal Server Error', 'DB failure'))
     await expect(api.getWeeklyPlan('2026-W47')).rejects.toMatchObject({
       name: 'KratosApiError',
@@ -73,12 +79,40 @@ describe('api transport and fail-loud error handling', () => {
     await expect(api.getWorkoutRecommendation()).rejects.toThrow('Failed to fetch')
 
     fetchMock.mockResolvedValueOnce(
-      new Response('<html>Login</html>', {
+      new Response('<html>SPA fallback</html>', {
         status: 200,
         headers: { 'content-type': 'text/html' },
       })
     )
+    await expect(api.getBiometricsToday()).rejects.toBeInstanceOf(ApiRoutingError)
+
+    fetchMock.mockResolvedValueOnce(
+      new Response('<html>Login</html>', {
+        status: 401,
+        headers: { 'content-type': 'text/html' },
+      })
+    )
     await expect(api.getBiometricsToday()).rejects.toBeInstanceOf(SessionExpiredError)
+  })
+
+  it('extracts FastAPI JSON detail and Pydantic 422 validation arrays', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ detail: 'Exercise not found' }, 400)
+    )
+    await expect(api.sessions()).rejects.toMatchObject({
+      name: 'KratosApiError',
+      status: 400,
+      detail: 'Exercise not found',
+    })
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ detail: [{ loc: ['body', 'date'], msg: 'field required' }] }, 422)
+    )
+    await expect(api.sessions()).rejects.toMatchObject({
+      name: 'KratosApiError',
+      status: 422,
+      detail: 'body.date: field required',
+    })
   })
 
   it('fails loudly on synthesis endpoints instead of returning null', async () => {

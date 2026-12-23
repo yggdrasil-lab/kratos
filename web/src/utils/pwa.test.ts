@@ -4,6 +4,7 @@ import { unregisterStaleServiceWorkers } from './pwa'
 describe('unregisterStaleServiceWorkers', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('unregisters existing service workers without calling register or clearing caches', async () => {
@@ -67,7 +68,23 @@ describe('unregisterStaleServiceWorkers', () => {
     const count = await unregisterStaleServiceWorkers()
 
     expect(count).toBe(1)
-    expect(errorSpy).toHaveBeenCalledWith('Stale service worker unregister rejected:', error)
-    errorSpy.mockRestore()
+    expect(errorSpy).toHaveBeenCalledWith('[yggdrasil-ui] Service worker unregister failed:', error)
+  })
+
+  it('forwards rejected unregister attempts to the provided onError callback', async () => {
+    const error = new Error('custom reject')
+    const onError = vi.fn()
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        getRegistrations: vi.fn().mockResolvedValue([
+          { unregister: vi.fn().mockRejectedValue(error) },
+        ]),
+      },
+    })
+
+    const count = await unregisterStaleServiceWorkers(onError)
+
+    expect(count).toBe(0)
+    expect(onError).toHaveBeenCalledWith(error)
   })
 })

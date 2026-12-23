@@ -4,6 +4,7 @@ import {
   AppHeader,
   AppShell,
   Button,
+  IosInstallBanner,
   PwaUpdateBanner,
   SessionExpiredBanner,
   StatusBadge,
@@ -256,6 +257,36 @@ function useDebriefAndSave(
   return { finishWorkout, completeDebrief, skipDebrief }
 }
 
+function KratosStatusBanners({
+  sessionExpired,
+  status,
+  needRefresh,
+  onReload,
+  onDismiss,
+}: {
+  sessionExpired: boolean
+  status: SyncStatus
+  needRefresh: boolean
+  onReload: () => void
+  onDismiss: () => void
+}) {
+  return (
+    <>
+      {sessionExpired && <SessionExpiredBanner className="mb-4" />}
+      {status.kind === 'error' && Boolean(status.message) && !sessionExpired && (
+        <AlertBanner variant="error" className="mb-4">{status.message}</AlertBanner>
+      )}
+      {needRefresh && <PwaUpdateBanner onReload={onReload} onDismiss={onDismiss} className="mb-4" />}
+      <IosInstallBanner
+        appName="Kratos"
+        storageKey="kratos:ios-install-banner-dismissed"
+        description="Tap Share then Add to Home Screen so iOS keeps your workout history and offline outbox beyond 7 days."
+        className="mb-4"
+      />
+    </>
+  )
+}
+
 /**
  * Root Kratos shell coordinating sync state, PWA updates, active/retroactive workout logging,
  * session splitting, post-workout debriefs, and Today / Progress tab views.
@@ -282,11 +313,13 @@ export function App() {
       bottomNav={<BottomNav activeTab={activeTab} onChangeTab={setActiveTab} hasActiveWorkout={workout.session !== null} />}
     >
       <div className="mx-auto w-full pb-24" style={{ maxWidth: '42rem' }}>
-        {data.sessionExpired && <SessionExpiredBanner className="mb-4" />}
-        {data.status.kind === 'error' && Boolean(data.status.message) && !data.sessionExpired && (
-          <AlertBanner variant="error" className="mb-4">{data.status.message}</AlertBanner>
-        )}
-        {needRefresh && <PwaUpdateBanner onReload={applyUpdate} onDismiss={dismissUpdate} className="mb-4" />}
+        <KratosStatusBanners
+          sessionExpired={data.sessionExpired}
+          status={data.status}
+          needRefresh={needRefresh}
+          onReload={applyUpdate}
+          onDismiss={dismissUpdate}
+        />
         <AppMainRouter
           activeTab={activeTab}
           data={data}
