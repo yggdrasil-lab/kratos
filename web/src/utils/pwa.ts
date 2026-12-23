@@ -22,6 +22,11 @@ export async function unregisterStaleServiceWorkers(): Promise<number> {
   }
   const regs = await navigator.serviceWorker.getRegistrations()
   const results = await Promise.allSettled(regs.map((reg) => reg.unregister()))
+  for (const res of results) {
+    if (res.status === 'rejected') {
+      console.error('Stale service worker unregister rejected:', res.reason)
+    }
+  }
   return results.filter((res) => res.status === 'fulfilled' && res.value === true).length
 }
 

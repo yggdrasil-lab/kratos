@@ -48,4 +48,26 @@ describe('unregisterStaleServiceWorkers', () => {
     vi.stubGlobal('navigator', { serviceWorker: {} })
     await expect(unregisterStaleServiceWorkers()).resolves.toBe(0)
   })
+
+  it('logs rejected unregister attempts without dropping successful unregistrations', async () => {
+    const error = new Error('unregister failed')
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const unregisterOk = vi.fn().mockResolvedValue(true)
+    const unregisterFail = vi.fn().mockRejectedValue(error)
+
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        getRegistrations: vi.fn().mockResolvedValue([
+          { unregister: unregisterOk },
+          { unregister: unregisterFail },
+        ]),
+      },
+    })
+
+    const count = await unregisterStaleServiceWorkers()
+
+    expect(count).toBe(1)
+    expect(errorSpy).toHaveBeenCalledWith('Stale service worker unregister rejected:', error)
+    errorSpy.mockRestore()
+  })
 })

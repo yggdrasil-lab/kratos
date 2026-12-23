@@ -15,19 +15,20 @@ test.describe('App Shell and Navigation', () => {
 
   test('checks for PWA updates on visibilitychange and surfaces update banner', async ({ page }) => {
     await page.evaluate(() => {
+      sessionStorage.removeItem('swSkipWaitingPosted')
       const state = {
         updateCalls: 0,
-        skipWaitingPosted: false,
         hasWaiting: false,
       }
       ;(window as unknown as Record<string, unknown>).__swTestState = state
+      ;(window as unknown as Record<string, unknown>).__preReloadMarker = true
       const fakeReg = {
         get waiting() {
           return state.hasWaiting
             ? {
                 postMessage: (msg: { type?: string }) => {
                   if (msg?.type === 'SKIP_WAITING') {
-                    state.skipWaitingPosted = true
+                    sessionStorage.setItem('swSkipWaitingPosted', 'true')
                   }
                 },
               }
@@ -59,11 +60,18 @@ test.describe('App Shell and Navigation', () => {
     await expect(banner).toBeVisible()
     await expect(banner).toContainText('New version available')
 
+    const reloadPromise = page.waitForEvent('load')
     await banner.getByRole('button', { name: 'Reload to update' }).click()
-    const skipSent = await page.evaluate(() => {
-      return (window as unknown as Record<string, { skipWaitingPosted: boolean }>).__swTestState.skipWaitingPosted
-    })
-    expect(skipSent).toBe(true)
+    await reloadPromise
+
+    await expect
+      .poll(() =>
+        page.evaluate(() => ({
+          skipWaitingPosted: sessionStorage.getItem('swSkipWaitingPosted'),
+          preReloadMarker: (window as unknown as Record<string, unknown>).__preReloadMarker ?? null,
+        }))
+      )
+      .toEqual({ skipWaitingPosted: 'true', preReloadMarker: null })
   })
 
   test('switches tabs between Today and Progress', async ({ page }) => {

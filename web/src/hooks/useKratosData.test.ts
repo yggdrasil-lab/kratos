@@ -67,6 +67,15 @@ describe('executeRefreshAll', () => {
     deps.loadBiometrics = vi.fn(async () => {
       order.push('biometrics')
     })
+    deps.loadSessions = vi.fn(async () => {
+      order.push('sessions')
+    })
+    deps.loadCatalogue = vi.fn(async () => {
+      order.push('catalogue')
+    })
+    deps.loadRoutines = vi.fn(async () => {
+      order.push('routines')
+    })
 
     await executeRefreshAll(deps, { clearCaches: true })
 
@@ -74,5 +83,6 @@ describe('executeRefreshAll', () => {
     expect(deps.clearCaches).toHaveBeenCalledTimes(1)
     expect(deps.sync).toHaveBeenCalledTimes(1)
     expect(order.slice(0, 2)).toEqual(['clearCaches', 'sync'])
+    expect(order.slice(2).sort()).toEqual(['biometrics', 'catalogue', 'routines', 'sessions'])
   })
 })
