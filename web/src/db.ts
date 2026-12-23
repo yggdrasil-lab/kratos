@@ -2,6 +2,7 @@
 // exists. Dexie over IndexedDB, per the accepted stack.
 
 import Dexie, { type Table } from 'dexie'
+import { requestPersistentStorage } from '@yggdrasil-lab/ui'
 import type { Exercise, Routine, SessionPayload } from './types'
 
 export interface QueuedSession {
@@ -50,7 +51,5 @@ export const db = new KratosDb()
 // iOS grants persistence by heuristic, and installation counts in the app's
 // favour - but ask anyway rather than assume the heuristic lands.
 export async function requestPersistence(): Promise<boolean> {
-  if (!navigator.storage?.persist) return false
-  if (await navigator.storage.persisted()) return true
-  return navigator.storage.persist()
+  return requestPersistentStorage()
 }

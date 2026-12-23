@@ -2,7 +2,13 @@
 // proxies /api to uvicorn, and in production the reverse proxy routes it too.
 // VITE_API_BASE_URL overrides the prefix for a split deployment.
 
-import { authFetch, SessionExpiredError } from '@yggdrasil-lab/ui'
+import {
+  ApiRoutingError,
+  assertApiResponse,
+  authFetch,
+  extractFastApiErrorDetail,
+  SessionExpiredError,
+} from '@yggdrasil-lab/ui'
 import type {
   ClientErrorPayload,
   DailyBiometrics,
@@ -18,7 +24,7 @@ import type {
   WorkoutTimelineResponse,
 } from './types'
 
-export { SessionExpiredError }
+export { ApiRoutingError, SessionExpiredError }
 
 const BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -53,13 +59,33 @@ export function isKratosApiError(err: unknown): err is KratosApiError {
   return err instanceof KratosApiError || (err instanceof Error && err.name === 'KratosApiError')
 }
 
+async function parseErrorDetail(response: Response): Promise<string> {
+  const fallback = response.statusText || `HTTP ${response.status}`
+  const raw = await response.text()
+  const trimmed = raw.trim()
+  if (!trimmed) return fallback
+  const contentType = (response.headers.get('content-type') || '').toLowerCase()
+  const looksJson = contentType.includes('json') || trimmed.startsWith('{') || trimmed.startsWith('[')
+  if (looksJson) {
+    try {
+      return extractFastApiErrorDetail(JSON.parse(trimmed) as unknown, trimmed)
+    } catch {
+      return trimmed
+    }
+  }
+  return extractFastApiErrorDetail(raw, fallback)
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await authFetch(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
+    checkSessionExpiry: false,
+    checkSpaFallthrough: false,
   })
+  assertApiResponse(response)
   if (!response.ok) {
-    const detail = await response.text()
+    const detail = await parseErrorDetail(response)
     throw new KratosApiError({
       status: response.status,
       statusText: response.statusText,
