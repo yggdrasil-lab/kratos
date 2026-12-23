@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useRegisterSW } from 'virtual:pwa-register/react'
+import { useEffect } from 'react'
 import {
-  clearBrowserCaches,
   SW_UPDATE_POLL_INTERVAL_MS,
   usePwaUpdate as useSharedPwaUpdate,
   type UsePwaUpdateResult,
@@ -11,34 +9,38 @@ export { SW_UPDATE_POLL_INTERVAL_MS }
 export type { UsePwaUpdateResult }
 
 /**
- * Kratos service worker update hook wrapping vite-plugin-pwa's useRegisterSW
- * with the shared @yggdrasil-lab/ui update lifecycle manager.
+ * Passively unregisters any stale service worker registrations without registering
+ * a new worker or wiping CacheStorage on mount.
+ */
+export async function unregisterStaleServiceWorkers(): Promise<number> {
+  if (
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    typeof navigator.serviceWorker?.getRegistrations !== 'function'
+  ) {
+    return 0
+  }
+  const regs = await navigator.serviceWorker.getRegistrations()
+  const results = await Promise.allSettled(regs.map((reg) => reg.unregister()))
+  for (const res of results) {
+    if (res.status === 'rejected') {
+      console.error('Stale service worker unregister rejected:', res.reason)
+    }
+  }
+  return results.filter((res) => res.status === 'fulfilled' && res.value === true).length
+}
+
+/**
+ * Kratos PWA update hook that passively cleans up stale service workers on mount
+ * without registering self-destroying sw.js (avoiding client.navigate() double reloads),
+ * while preserving the shared @yggdrasil-lab/ui UsePwaUpdateResult contract.
  */
 export function usePwaUpdate(): UsePwaUpdateResult {
-  const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null)
-
   useEffect(() => {
-    void clearBrowserCaches()
+    void unregisterStaleServiceWorkers().catch((error) => {
+      console.error('Stale service worker unregister error:', error)
+    })
   }, [])
 
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
-    onRegisteredSW(_swUrl, reg) {
-      if (reg) {
-        setRegistration(reg)
-      }
-    },
-    onRegisterError(error) {
-      console.error('Service worker registration error:', error)
-    },
-  })
-
-  return useSharedPwaUpdate({
-    externalNeedRefresh: needRefresh,
-    onExternalNeedRefreshChange: setNeedRefresh,
-    updateServiceWorker,
-    registration,
-  })
+  return useSharedPwaUpdate()
 }

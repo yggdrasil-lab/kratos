@@ -136,7 +136,7 @@ services:
       labels:
         - "traefik.enable=true"
         # Public PWA assets router for Android WebAPK minting and iOS icon resolution
-        - "traefik.http.routers.kratos-web-pwa.rule=Host(`kratos.${DOMAIN_NAME}`) && (Path(`/manifest.webmanifest`, `/favicon.svg`, `/sw.js`, `/registerSW.js`) || PathPrefix(`/apple-touch-icon`, `/pwa-`, `/workbox-`))"
+        - "traefik.http.routers.kratos-web-pwa.rule=Host(`kratos.${DOMAIN_NAME}`) && (Path(`/manifest.webmanifest`, `/favicon.svg`, `/sw.js`, `/registerSW.js`) || PathPrefix(`/apple-touch-icon`, `/pwa-`, `/workbox-`, `/assets/`))"
         - "traefik.http.routers.kratos-web-pwa.entrypoints=websecure"
         - "traefik.http.routers.kratos-web-pwa.tls=true"
         - "traefik.http.routers.kratos-web-pwa.tls.certresolver=cloudflare"

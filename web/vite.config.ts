@@ -11,6 +11,7 @@ export default defineConfig({
     react(),
     VitePWA({
       selfDestroying: true,
+      injectRegister: false,
       // autoUpdate: new service workers activate immediately. With 'prompt' they sat in
       // 'waiting' forever in standalone home-screen PWAs, serving stale bundles.
       registerType: 'autoUpdate',
