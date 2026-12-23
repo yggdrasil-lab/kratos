@@ -278,7 +278,7 @@ export function App() {
 
   return (
     <AppShell
-      header={<KratosAppHeader status={data.status} queued={data.queued} onRefresh={() => void data.refreshAll()} />}
+      header={<KratosAppHeader status={data.status} queued={data.queued} onRefresh={() => void data.refreshAll({ clearCaches: true })} />}
       bottomNav={<BottomNav activeTab={activeTab} onChangeTab={setActiveTab} hasActiveWorkout={workout.session !== null} />}
     >
       <div className="mx-auto w-full pb-24" style={{ maxWidth: '42rem' }}>

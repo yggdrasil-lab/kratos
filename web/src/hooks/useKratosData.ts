@@ -471,6 +471,41 @@ function useRefreshLifecycle(refreshAll: () => Promise<void>, refreshCircadianCl
   })
 }
 
+export interface RefreshAllDeps {
+  refreshCircadianClock: () => void
+  sync: () => Promise<void>
+  loadBiometrics: () => Promise<void>
+  loadSessions: () => Promise<void>
+  loadCatalogue: () => Promise<void>
+  loadRoutines: () => Promise<void>
+  clearCaches: () => Promise<unknown>
+}
+
+export interface RefreshAllOptions {
+  clearCaches?: boolean
+}
+
+/**
+ * Runs a full Kratos refresh: optionally clears CacheStorage (for explicit manual
+ * refreshes only), flushes the offline outbox, and dispatches parallel API fetches.
+ */
+export async function executeRefreshAll(
+  deps: RefreshAllDeps,
+  options?: RefreshAllOptions
+): Promise<void> {
+  deps.refreshCircadianClock()
+  if (options?.clearCaches) {
+    await deps.clearCaches()
+  }
+  await deps.sync()
+  await Promise.all([
+    deps.loadBiometrics(),
+    deps.loadSessions(),
+    deps.loadCatalogue(),
+    deps.loadRoutines(),
+  ])
+}
+
 /**
  * Encapsulates Kratos IndexedDB caching, offline outbox sync, parallel API hydration,
  * circadian rollover clock, and server-synced mutations.
@@ -490,24 +525,29 @@ export function useKratosData() {
   const biometricsState = useBiometricsState(circadianDate, setSessionExpired, setStatus)
   const sessionsState = useSessionsState(catalogue.routines, catalogue.exercises, setSessionExpired, setStatus)
 
-  const refreshAll = useCallback(async () => {
-    refreshCircadianClock()
-    await clearBrowserCaches()
-    await sessionsState.sync()
-    await Promise.all([
-      biometricsState.loadBiometrics(),
-      sessionsState.loadSessions(),
-      catalogue.loadCatalogue(),
-      catalogue.loadRoutines(),
-    ])
-  }, [
-    refreshCircadianClock,
-    sessionsState.sync,
-    sessionsState.loadSessions,
-    biometricsState.loadBiometrics,
-    catalogue.loadCatalogue,
-    catalogue.loadRoutines,
-  ])
+  const refreshAll = useCallback(
+    async (options?: RefreshAllOptions) =>
+      executeRefreshAll(
+        {
+          refreshCircadianClock,
+          sync: sessionsState.sync,
+          loadBiometrics: biometricsState.loadBiometrics,
+          loadSessions: sessionsState.loadSessions,
+          loadCatalogue: catalogue.loadCatalogue,
+          loadRoutines: catalogue.loadRoutines,
+          clearCaches: clearBrowserCaches,
+        },
+        options
+      ),
+    [
+      refreshCircadianClock,
+      sessionsState.sync,
+      sessionsState.loadSessions,
+      biometricsState.loadBiometrics,
+      catalogue.loadCatalogue,
+      catalogue.loadRoutines,
+    ]
+  )
 
   useRefreshLifecycle(refreshAll, refreshCircadianClock)
 
