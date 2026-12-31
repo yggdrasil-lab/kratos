@@ -147,7 +147,7 @@ def test_mcp_exercise_round_trip_tags_source(authorized_client: TestClient, db) 
     )
     payload = json.loads(created["result"]["content"][0]["text"])
     assert payload["name"] == "Back Squat"
-    assert payload["primary_muscles"] == ["quads"]
+    assert payload["primary_muscles"] == ["quadriceps"]
 
     row = db.execute(select(Exercise).where(Exercise.id == payload["id"])).scalar_one()
     assert row.extra["source"] == "agent"

@@ -10,10 +10,24 @@ from sqlalchemy.orm import Session
 
 from app.container import get_container
 from app.db import get_db
-from app.schemas import ExerciseCreate, ExerciseRead, ExerciseUpdate
-from app.training import TrainingConflictError, TrainingNotFoundError
+from app.schemas import (
+    ExerciseCreate,
+    ExerciseRead,
+    ExerciseUpdate,
+    MuscleTaxonomyRead,
+)
+from app.training import (
+    TrainingConflictError,
+    TrainingNotFoundError,
+    TrainingValidationError,
+)
 
 router = APIRouter(prefix="/exercises", tags=["catalogue"])
+
+
+@router.get("/muscles", response_model=MuscleTaxonomyRead)
+def get_muscles(request: Request) -> Any:
+    return {"muscles": get_container(request).training.get_muscle_taxonomy()}
 
 
 @router.get("", response_model=list[ExerciseRead])
@@ -36,6 +50,8 @@ def create_exercise(
 ) -> Any:
     try:
         return get_container(request).training.create_exercise(db, payload)
+    except TrainingValidationError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     except TrainingConflictError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
@@ -61,6 +77,8 @@ def update_exercise(
 ) -> Any:
     try:
         return get_container(request).training.update_exercise(db, exercise_id, payload)
+    except TrainingValidationError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     except TrainingNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except TrainingConflictError as exc:

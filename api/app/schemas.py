@@ -10,6 +10,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 Tracking = Literal["reps_weight", "reps_only", "duration", "completion", "distance_duration"]
 WeightBasis = Literal["total", "per_hand"]
 SetStatus = Literal["done", "missed", "skipped"]
+MuscleTier = Literal["major", "minor"]
+
+
+class MuscleGroupRead(BaseModel):
+    name: str
+    tier: MuscleTier
+
+
+class MuscleTaxonomyRead(BaseModel):
+    muscles: list[MuscleGroupRead]
 
 
 def infer_weight_basis_from_name(name: str | None, explicit_basis: str | None = None) -> WeightBasis:

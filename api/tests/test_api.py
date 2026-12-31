@@ -29,6 +29,7 @@ def test_exercise_round_trip(client) -> None:
     assert created.status_code == 201
     exercise = created.json()
     assert exercise["weight_basis"] == "per_hand"
+    assert exercise["primary_muscles"] == ["chest"]
 
     fetched = client.get(f"/exercises/{exercise['id']}")
     assert fetched.status_code == 200

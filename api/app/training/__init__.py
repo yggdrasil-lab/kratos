@@ -28,6 +28,17 @@ from app.training.errors import (
     TrainingConflictError,
     TrainingError,
     TrainingNotFoundError,
+    TrainingValidationError,
+)
+from app.training.muscles import (
+    CANONICAL_MUSCLES,
+    MAJOR_MUSCLES,
+    MINOR_MUSCLES,
+    MUSCLE_ALIASES,
+    get_muscle_taxonomy,
+    normalize_exercise_muscles,
+    normalize_muscle_filter,
+    normalize_muscle_list,
 )
 from app.training.plan import ScheduledDay
 from app.training.session_split import build_split_child_extra
@@ -38,6 +49,9 @@ class TrainingCore:
 
     def __init__(self, *, eir: EirPort) -> None:
         self._eir = eir
+
+    def get_muscle_taxonomy(self) -> list[dict[str, str]]:
+        return catalogue.get_muscle_taxonomy()
 
     def list_exercises(
         self,
@@ -224,11 +238,20 @@ class TrainingCore:
 
 
 __all__ = [
+    "CANONICAL_MUSCLES",
     "InvalidSplitError",
+    "MAJOR_MUSCLES",
+    "MINOR_MUSCLES",
+    "MUSCLE_ALIASES",
     "ScheduledDay",
     "TrainingConflictError",
     "TrainingCore",
     "TrainingError",
     "TrainingNotFoundError",
+    "TrainingValidationError",
     "build_split_child_extra",
+    "get_muscle_taxonomy",
+    "normalize_exercise_muscles",
+    "normalize_muscle_filter",
+    "normalize_muscle_list",
 ]
