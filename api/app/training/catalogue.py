@@ -12,7 +12,16 @@ from sqlalchemy.orm import Session
 
 from app.models import Exercise
 from app.schemas import ExerciseCreate, ExerciseUpdate
-from app.training.errors import TrainingConflictError, TrainingNotFoundError
+from app.training.errors import (
+    TrainingConflictError,
+    TrainingNotFoundError,
+    TrainingValidationError,
+)
+from app.training.muscles import (
+    get_muscle_taxonomy as build_muscle_taxonomy,
+    normalize_exercise_muscles,
+    normalize_muscle_filter,
+)
 
 
 def _merge_source(extra: dict[str, Any] | None, source: str | None) -> dict[str, Any]:
@@ -38,6 +47,11 @@ def _commit_or_conflict(db: Session, name: str) -> None:
         raise TrainingConflictError(detail) from exc
 
 
+def get_muscle_taxonomy() -> list[dict[str, str]]:
+    """Return canonical muscle names with major/minor tier classification."""
+    return build_muscle_taxonomy()
+
+
 def list_exercises(
     db: Session,
     *,
@@ -47,7 +61,9 @@ def list_exercises(
     """Return active exercises ordered by name, filtered by muscle and/or tracking."""
     stmt = select(Exercise).where(Exercise.deleted_at.is_(None)).order_by(Exercise.name)
     if muscle is not None:
-        stmt = stmt.where(Exercise.primary_muscles.contains([muscle]))
+        stmt = stmt.where(
+            Exercise.primary_muscles.contains([normalize_muscle_filter(muscle)])
+        )
     if tracking is not None:
         stmt = stmt.where(Exercise.tracking == tracking)
     return list(db.scalars(stmt))
@@ -71,6 +87,20 @@ def get_exercise(db: Session, exercise_id: uuid.UUID) -> Exercise:
     return exercise
 
 
+def _normalize_muscle_patch(exercise: Exercise, updates: dict[str, Any]) -> None:
+    if "primary_muscles" not in updates and "secondary_muscles" not in updates:
+        return
+    if "primary_muscles" in updates and updates["primary_muscles"] is None:
+        raise TrainingValidationError("primary_muscles cannot be null")
+    if "secondary_muscles" in updates and updates["secondary_muscles"] is None:
+        raise TrainingValidationError("secondary_muscles cannot be null")
+    raw_primary = updates.get("primary_muscles", exercise.primary_muscles)
+    raw_secondary = updates.get("secondary_muscles", exercise.secondary_muscles)
+    updates["primary_muscles"], updates["secondary_muscles"] = (
+        normalize_exercise_muscles(raw_primary, raw_secondary)
+    )
+
+
 def create_exercise(
     db: Session,
     payload: ExerciseCreate,
@@ -79,6 +109,12 @@ def create_exercise(
 ) -> Exercise:
     """Create a catalogue exercise, optionally stamping provenance into extra."""
     data = payload.model_dump(exclude_none=True)
+    primary, secondary = normalize_exercise_muscles(
+        data.get("primary_muscles", []),
+        data.get("secondary_muscles", []),
+    )
+    data["primary_muscles"] = primary
+    data["secondary_muscles"] = secondary
     if source is not None:
         data["extra"] = _merge_source(data.get("extra"), source)
     exercise = Exercise(**data)
@@ -98,6 +134,7 @@ def update_exercise(
     """Patch an active exercise, preserving or stamping extra['source'] when supplied."""
     exercise = get_exercise(db, exercise_id)
     updates = payload.model_dump(exclude_unset=True)
+    _normalize_muscle_patch(exercise, updates)
     extra_update = updates.pop("extra", None)
     for field, value in updates.items():
         setattr(exercise, field, value)

@@ -17,3 +17,7 @@ class TrainingConflictError(TrainingError):
 
 class InvalidSplitError(TrainingError, ValueError):
     """Raised when a session split request references missing routines or invalid state."""
+
+
+class TrainingValidationError(TrainingError, ValueError):
+    """Raised when exercise or training input violates domain validation rules."""
